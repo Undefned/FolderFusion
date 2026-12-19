@@ -1,6 +1,5 @@
 .git
 .vs
-.github
 bin
 obj
 .gitignore
@@ -11,7 +10,6 @@ wwwroot
 Migrations
 .http
 .csproj
-.md
 Properties
 .pdf
 .docx
@@ -30,9 +28,7 @@ Assets
 .log
 .db
 .zip
-.json
 .xml
-.config
 .dll
 .pdb
 .psd
@@ -51,7 +47,7 @@ petManagerDb
 .doc
 .project
 .prefs
-.txt
+
 .svg
 .gif
 .ttf
@@ -62,3 +58,5 @@ commits
 .drawio
 pydub-0.25.1
 .cfg
+node_modules
+dbs

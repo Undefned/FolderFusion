@@ -399,3 +399,7 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+# FolderFusion: build outputs and per-machine files
+bin/
+obj/
+shared/sessions.json

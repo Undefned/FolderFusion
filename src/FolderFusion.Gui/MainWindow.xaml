@@ -1,0 +1,149 @@
+<Window x:Class="FolderFusion.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FolderFusion" Height="620" Width="980" MinHeight="540" MinWidth="820"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Brush.Window}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Шапка -->
+        <Border Grid.Row="0" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="16,12" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Проект целиком" Style="{StaticResource ToolButton}" Click="AddWholeProject_Click" Margin="0,0,8,0"/>
+                    <Button Content="Открыть сессию…" Style="{StaticResource ToolButton}" Click="OpenSessions_Click" Margin="0"/>
+                    <Button Style="{StaticResource ToolButton}" Click="ToggleTheme_Click" Margin="8,0,0,0" ToolTip="Переключить светлую/тёмную тему" x:Name="ThemeButton">
+                        <TextBlock Text="Тёмная тема"/>
+                    </Button>
+                </StackPanel>
+                <DockPanel DockPanel.Dock="Left">
+                    <TextBlock Text="FolderFusion" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <TextBlock x:Name="ModeText" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Рабочая область -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.05*" MinWidth="300"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="1.3*" MinWidth="340"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Колонка 1: папки и ручные файлы -->
+            <Border Grid.Column="0" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                        <Button Content="+ Папка…" DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Click="AddFolder_Click"/>
+                        <TextBlock Text="Папки для обхода" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox Grid.Row="1" x:Name="FoldersList" SelectionMode="Extended"
+                             Style="{StaticResource ListBoxStyle}" ItemContainerStyle="{StaticResource ListBoxItemStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+                        <Button Content="Убрать выбранное" Style="{StaticResource SmallButton}" Click="RemoveFolder_Click"/>
+                        <Button Content="Очистить" Style="{StaticResource SmallButton}" Click="ClearFolders_Click"/>
+                    </StackPanel>
+
+                    <DockPanel Grid.Row="3" Margin="0,12,0,4">
+                        <Button Content="+ Файлы…" DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Click="AddFiles_Click"/>
+                        <TextBlock Text="Файлы, выбранные руками" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox Grid.Row="4" x:Name="ManualList" SelectionMode="Extended"
+                             Style="{StaticResource ListBoxStyle}" ItemContainerStyle="{StaticResource ListBoxItemStyle}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+                        <Button Content="Убрать выбранное" Style="{StaticResource SmallButton}" Click="RemoveManual_Click"/>
+                        <Button Content="Очистить" Style="{StaticResource SmallButton}" Click="ClearManual_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Колонка 2: что попадёт в результат -->
+            <Border Grid.Column="2" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                        <TextBlock x:Name="SummaryText" DockPanel.Dock="Right" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Что попадёт в Result.txt" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <ListBox Grid.Row="1" x:Name="ResultList"
+                             Style="{StaticResource ListBoxStyle}"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.CanContentScroll="True"
+                             HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListBoxItemStyle}">
+                                <Setter Property="Padding" Value="4,2"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="14"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="•" Foreground="{DynamicResource Brush.Bullet}" FontSize="14" Margin="0,-1,0,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Display}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Display}">
+                                        <TextBlock.Foreground>
+                                            <SolidColorBrush Color="{Binding KindColor}"/>
+                                        </TextBlock.Foreground>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="2" Text="{Binding SourceLabel}" Foreground="{DynamicResource Brush.TextFaint}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Нижняя панель действий -->
+        <Border Grid.Row="2" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" Padding="12,12,12,4" Margin="0,12,0,0">
+            <WrapPanel>
+                <Button Content="Найти по правилам и выбрать…" Style="{StaticResource PrimaryButton}" Click="Scan_Click"/>
+                <Button Content="Дерево всех файлов…" Style="{StaticResource ToolButton}" Click="OpenTree_Click"/>
+                <Button Content="Сформировать Result.txt" Style="{StaticResource PrimaryButton}" Click="Generate_Click"/>
+                <Button Content="Настройки…" Style="{StaticResource ToolButton}" Click="OpenSettings_Click"/>
+                <Button Content="Consider / Ignore…" Style="{StaticResource ToolButton}" Click="OpenRules_Click"/>
+                <Button Content="Сохранить сессию…" Style="{StaticResource ToolButton}" Click="SaveSession_Click"/>
+                <Button Content="Открыть Result.txt" Style="{StaticResource ToolButton}" Click="OpenResult_Click"/>
+            </WrapPanel>
+        </Border>
+    </Grid>
+</Window>

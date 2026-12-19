@@ -1,105 +1,152 @@
-# FolderFusion 📂➡️📄
+# FolderFusion или же (FFusion)
 
-A powerful and flexible directory scanning tool that recursively processes files and folders, extracting text content based on customizable filters.
+Инструмент, который собирает содержимое выбранных файлов проекта в один текстовый файл `Result.txt` —
+чтобы его можно было целиком отдать нейросети, которая не умеет читать проект с диска.
 
-## ✨ Features
+В репозитории две оболочки над общей логикой:
 
-- **Dual Filter Modes**: Choose between "Consider" (whitelist) or "Ignore" (blacklist) filtering strategies
-- **Customizable Patterns**: Define file extensions, folder names, and specific files to include or exclude
-- **Text Extraction**: Automatically extracts and consolidates text content from multiple files
-- **Interactive Menu**: User-friendly console interface for easy configuration
-- **JSON Configuration**: Simple settings management via JSON files
-- **Cross-Platform**: Built with .NET for Windows compatibility
+- **FolderFusion.Gui** — WPF-приложение для Windows (быстрый запуск, папки, дерево файлов, сессии);
+- **FolderFusion.Cli** — прежняя консольная версия.
 
-## 🚀 Quick Start
+Обе используют одни и те же общие файлы из папки `shared/`.
 
-1. **Run the application**:
-   ```bash
-   dotnet run
-   ```
+## Структура
 
-2. **Configure your settings** through the interactive menu
-3. **Choose your filtering strategy** in Settings
-4. **Define patterns** in Consider.txt or Ignore.txt
-5. **Start scanning** and let FolderFusion do the work!
+```
+FolderFusion.sln
+├─ src/
+│  ├─ FolderFusion.Core/   логика без интерфейса: правила, обход, настройки, запись Result.txt, сессии
+│  ├─ FolderFusion.Cli/    консольная версия (net10.0)
+│  └─ FolderFusion.Gui/    WPF-версия (net10.0-windows)
+├─ tests/
+│  └─ FolderFusion.Core.Tests/   проверки логики Core (обычный консольный проект, без NuGet)
+└─ shared/                 общие данные для GUI и консоли
+   ├─ settings.json        настройки
+   ├─ Consider.txt         что брать
+   ├─ Ignore.txt           что игнорировать
+   ├─ Result.txt           результат (создаётся при запуске, в git не хранится)
+   ├─ Result.sample.txt    пример формата результата
+   └─ sessions.json        сохранённые сессии (создаётся при сохранении сессии)
+```
 
-## ⚙️ Configuration
+Папка `shared/` находится поиском вверх от папки с исполняемым файлом, поэтому одинакова
+для `bin/Debug`, `bin/Release` и запуска из Visual Studio.
 
-### Settings (settings.json)
+## Запуск
+
+```powershell
+# GUI
+dotnet run --project src\FolderFusion.Gui
+
+# консоль
+dotnet run --project src\FolderFusion.Cli
+
+# проверки логики
+dotnet run --project tests\FolderFusion.Core.Tests
+```
+
+Готовый exe: `src\FolderFusion.Gui\bin\Release\net10.0-windows\FolderFusion.Gui.exe`
+(для запуска на другом ПК нужен .NET 10 Desktop Runtime или публикация self-contained:
+`dotnet publish src\FolderFusion.Gui -c Release -r win-x64 --self-contained true`).
+
+## Как работает отбор файлов
+
+Правила пишутся в `shared/Consider.txt` и `shared/Ignore.txt` — по одному на строку, регистр не важен:
+
+| Запись | Значение |
+|---|---|
+| `.js`, `*.js` | расширение файла |
+| `*.config`, `app-?.cs` | маска по имени файла (`*`, `?`) |
+| `bin`, `node_modules`, `README.md`, `.gitignore` | точное имя папки или файла |
+| `// текст`, `# текст` | комментарий |
+
+- **Имя из Ignore — исключено везде:** папка или файл с таким именем не показываются в дереве («Что включаем»),
+  не попадают в «Что попадёт в Result.txt» и не обходятся. Это действует в любом режиме.
+- Папки `bin`, `obj`, `.git` на верхнем уровне выбранной папки закрыты всегда, даже если списки пусты.
+- Скрытые папки и файлы (`.idea`, `.vs`, `.gitignore`, `.env`…) при обходе по правилам не показываются.
+- **Пустые списки = брать всё:** если `Consider.txt` пуст, в любом режиме берутся все файлы (кроме исключённых).
+- Файл берётся по режиму из настроек:
+  - **OnlyConsider** — подходит под Consider (пустой Consider — все);
+  - **OnlyIgnore** — всё, кроме подходящего под Ignore;
+  - **ConsiderAndIgnore** — подходит под Consider (пустой — все) и не подходит под Ignore.
+- Файлы, выбранные руками (кнопка «+ Файлы…» или дерево всех файлов), попадают в результат всегда.
+
+## Производительность и отзывчивость
+
+- Обход идёт **в несколько потоков** (вложенные папки обрабатываются параллельно, `Task.Run`), обход можно отменить.
+- Все долгие операции (обход, запись `Result.txt`, «Проект целиком») выполняются **в фоне** — интерфейс не замирает.
+- **Окна не блокируют друг друга:** «Настройки…», «Consider / Ignore…», «Сессии…», «Что включаем», «Дерево всех файлов»
+  открываются немодально (`Show()`), главное окно можно продолжать использовать. Окна дерева не пересоздают дерево,
+  если оно уже построено (повторное открытие — мгновенное), а при изменении настроек/правил/папок оно перестраивается в фоне
+  с сохранением ваших галочек.
+- В окне «Что попадёт в Result.txt» список виртуализирован и показывает первые 2000 строк + счётчик «и ещё N».
+
+## Настройки (`shared/settings.json`)
+
 ```json
 {
-  "GetAllDirsAndFiles": "Consider",
-  "IsWriteDirecoryName": "true"
+  "Mode": "OnlyConsider",
+  "WritePaths": true,
+  "WriteContent": true,
+  "RelativePaths": false,
+  "UseFullTree": true,
+  "IncludeRuleFolders": true,
+  "Theme": "Light"
 }
 ```
 
-- **GetAllDirsAndFiles**: Filter mode - "Consider" (whitelist) or "Ignore" (blacklist)
-- **IsWriteDirecoryName**: "true" to include full paths, "false" for relative paths
+- `Mode` — `OnlyConsider` | `OnlyIgnore` | `ConsiderAndIgnore`.
+  Старый формат (`"GetAllDirsAndFiles": "Consider" | "Ignore"`) тоже читается.
+- `WritePaths` — писать в Result.txt путь к файлу (старое `IsWriteDirecoryName`).
+- `WriteContent` — писать содержимое файла.
+- `RelativePaths` — путь относительно первой выбранной папки, а не абсолютный.
+- `UseFullTree` — окно «Что включаем» показывает всё дерево (в том числе файлы, не попавшие под правила), иначе только найденные.
+- `IncludeRuleFolders` — строки без масок и расширений из `Consider.txt` (например, `wwwroot`), совпавшие с **именем папки**
+  внутри выбранных папок, брать целиком: всё содержимое без проверки на соответствие Consider. Скрытые и исключённые по Ignore
+  папки и файлы не берутся. Имена из `Ignore.txt` — это запрет, они никогда не раскрываются. По умолчанию `true`.
+- `Theme` — `Light` | `Dark`. Переключается кнопкой в шапке главного окна или в «Настройки…». Тема применяется ко всем окнам сразу.
 
-### Filter Files
+В GUI настройки меняются в окне «Настройки…» и сохраняются туда же.
 
-**Consider.txt** (whitelist mode):
+## Формат Result.txt
+
+Каждый файл отделён маркерами, путь и содержимое однозначно различаются:
+
 ```
-.cs
-.txt
-.md
-.json
-ImportantFolder
-```
-
-**Ignore.txt** (blacklist mode):
-```
-.git
-bin
-obj
-*.tmp
-.log
-```
-
-## 🎯 Usage
-
-### Main Menu Options:
-- **1. Start work** - Begin directory scanning with current settings
-- **2. Open Settings file** - Edit configuration directly
-- **3. Open Consider list** - Manage whitelist patterns
-- **4. Open Ignore list** - Manage blacklist patterns  
-- **5. Open Result file** - View extracted content
-- **6. Change Settings** - Interactive settings editor
-- **7. Exit** - Close the application
-
-### Pattern Syntax:
-- **File Extensions**: `.cs`, `.txt`, `.md`
-- **Folder Names**: `bin`, `obj`, `ImportantFolder`
-- **File Names**: `README.md`, `config.json`
-
-## 📁 Output
-
-All extracted text is saved to `Result.txt` with:
-- File paths (configurable)
-- File contents
-- Clear separation between files
-
-## 🛠️ Technical Details
-
-- **Platform**: .NET 9.0
-- **Dependencies**: System.Text.Json for configuration
-- **File Processing**: Recursive directory traversal
-- **Error Handling**: Comprehensive exception management
-
-## 💡 Use Cases
-
-- **Code Documentation**: Extract and analyze source code comments
-- **Content Migration**: Consolidate text from multiple files
-- **Project Analysis**: Scan and process specific file types
-- **Data Extraction**: Gather text content from structured directories
-
-## 🔧 Building
-
-```bash
-dotnet build
-dotnet run
+------ FILE PATH ------
+C:\project\src\main.cs
+------ FILE CONTENT ------
+using System;
+...
+------ END OF FILE ------
 ```
 
----
+Если `WritePaths` выключен — блок пути не пишется, если `WriteContent` выключен — не пишется содержимое.
+Если выключены оба — в файл пишется только число файлов. Бинарные файлы (с нулевыми байтами) пропускаются,
+файл больше 2 000 000 символов обрезается с пометкой.
 
-**FolderFusion** - Your smart directory scanner and text consolidator!
+## Окна GUI
+
+Все окна открываются **без блокировки** друг друга и главного окна. В шапке главного окна есть переключатель
+«Тёмная тема / Светлая тема». В списке «Что попадёт в Result.txt» пути подсвечены: файлы по правилам — зелёным,
+выбранные руками — янтарным (два цвета, чтобы легко отличать, а не радуга на каждой строке).
+
+- **Главное окно** — шапка с текущим режимом и переключателем темы, слева папки для обхода и файлы, выбранные руками,
+  справа список того, что попадёт в `Result.txt` (с пометкой «правила» / «руками»), внизу действия.
+- **+ Папка…** — диалог Windows (можно несколько папок за раз). Можно добавить и `C:\proj`, и `C:\proj\src\api` —
+  они не отменяют друг друга.
+- **+ Файлы…** — диалог Windows для ручного выбора файлов.
+- **Найти по правилам и выбрать…** — открывает окно **«Что включаем»**: дерево с галочками; обход идёт в фоне,
+  пока он идёт — счётчик показывает прогресс по мере наполнения. Закрытие окна отменяет незавершённый обход.
+- **Дерево всех файлов…** — то же дерево, но без фильтра по правилам; отмеченные файлы становятся ручными.
+- **Настройки…** — тема, режим, что писать в результат, относительные пути, полнота дерева.
+- **Consider / Ignore…** — открывает списки в Блокноте (редактор свой не нужен). Пока окно открыто, оно следит
+  за файлами и само применяет изменения.
+- **Сохранить сессию…** / **Открыть сессию…** — последние 10 сессий в `shared/sessions.json`:
+  папки, ручные файлы и настройки на момент сохранения. Двойной клик открывает сессию.
+- **Сформировать Result.txt** и **Открыть Result.txt**.
+
+## Консоль (FolderFusion.Cli)
+
+Пункты меню как раньше: запуск обхода одной папки, открытие файлов, изменение настроек.
+Использует те же `shared/settings.json`, `shared/Consider.txt`, `shared/Ignore.txt` и `shared/Result.txt`.

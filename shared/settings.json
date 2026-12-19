@@ -1,0 +1,9 @@
+{
+  "Mode": "OnlyIgnore",
+  "WritePaths": true,
+  "WriteContent": true,
+  "RelativePaths": false,
+  "UseFullTree": true,
+  "IncludeRuleFolders": true,
+  "Theme": "Dark"
+}
